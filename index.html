@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Say It</title>
+  <style>
+    :root {
+      color: #38231d;
+      background: #ffd9c6;
+      font-family: system-ui, "Malgun Gothic", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: 12px;
+    }
+    main {
+      width: min(100%, 420px);
+      background: #fff8ee;
+      border: 1px solid #dcae98;
+      border-radius: 28px;
+      overflow: hidden;
+    }
+    header { padding: 10px 18px; border-bottom: 1px solid #dcae98; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .practice { padding: 12px; display: grid; justify-items: center; gap: 10px; }
+    .word-card {
+      width: 100%;
+      margin: 0;
+      padding: 16px 8px;
+      text-align: center;
+      background: #ffd367;
+      border-radius: 20px 20px 36px 20px;
+      font-size: clamp(2rem, 9vw, 3.25rem);
+      line-height: 1.2;
+      letter-spacing: -.045em;
+    }
+    .meaning { display: block; font-size: 1rem; letter-spacing: normal; margin-top: 4px; }
+    button {
+      font: inherit;
+      font-weight: 700;
+      color: inherit;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #38231d; outline-offset: 3px; }
+    .voice-picker {
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      font-size: .875rem;
+      font-weight: 700;
+    }
+    .voice-picker select {
+      min-height: 44px;
+      width: 100%;
+      padding: 0 8px;
+      border: 1px solid #dcae98;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+    }
+    .voice-picker select:focus-visible { outline: 3px solid #38231d; }
+    .deck-position { margin: 0; font-weight: 700; font-size: .875rem; }
+    .speech-buttons { display: flex; align-items: center; gap: clamp(5px, 2vw, 10px); }
+    .speech-buttons > button {
+      width: clamp(62px, 18vw, 84px);
+      aspect-ratio: 1;
+      padding: 0;
+      font-size: .8125rem;
+      border: 1px solid #8d302c;
+      border-radius: 50%;
+      background: #a13732;
+      color: #fff8ee;
+      box-shadow: 0 3px #702721;
+    }
+    #slow { background: #ffd367; color: #38231d; }
+    .speech-buttons span { display: block; font-size: 1.35rem; }
+    .speech-buttons button:disabled { cursor: wait; opacity: .8; }
+    .deck-buttons { display: grid; gap: 4px; }
+    .deck-buttons button {
+      min-height: 44px;
+      padding: 0 8px;
+      background: #fff8ee;
+      border: 1px solid #dcae98;
+      border-radius: 12px;
+      font-size: .8125rem;
+    }
+    .deck-buttons button:disabled { cursor: default; color: #705c54; }
+    .result {
+      width: 100%;
+      background: #fff;
+      border: 1px solid #dcae98;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    #result {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: inherit;
+      font-size: .8125rem;
+      line-height: 1.35;
+    }
+    .different-letter {
+      color: #a14000;
+      font-weight: 700;
+    }
+    #copy {
+      min-height: 44px;
+      border: 1px solid #dcae98;
+      border-radius: 9px;
+      background: #fff8ee;
+      padding: 0 10px;
+      font-size: .8125rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Say It</h1></header>
+    <div class="practice">
+      <p class="deck-position" id="position"></p>
+      <h2 class="word-card"><span id="word" lang="ko"></span><span class="meaning" id="meaning" lang="vi"></span></h2>
+      <label class="voice-picker">Practice word
+        <select id="words" lang="ko"></select>
+      </label>
+      <label class="voice-picker">Korean voice
+        <select id="voice" disabled></select>
+      </label>
+      <div class="speech-buttons">
+        <button type="button" id="say"><span aria-hidden="true">🔊</span>Say it</button>
+        <button type="button" id="slow"><span aria-hidden="true">🐢</span>Slow</button>
+        <button type="button" id="listen"><span aria-hidden="true">🎤</span>Listen</button>
+        <div class="deck-buttons">
+          <button type="button" id="next">Next</button>
+          <button type="button" id="next-day" disabled>Next day</button>
+        </div>
+      </div>
+      <section class="result" aria-label="Result card">
+        <pre id="result" aria-live="polite"></pre>
+      </section>
+      <button type="button" id="copy">Copy result</button>
+    </div>
+  </main>
+  <script>
+    const LANG = "ko-KR";
+    const WORDS = [
+      { word: "안녕하세요", meaning: "xin chào" },
+      { word: "사과", meaning: "quả táo" },
+      { word: "꽃", meaning: "bông hoa" },
+      { word: "학교", meaning: "trường học" },
+      { word: "친구", meaning: "bạn bè" },
+      { word: "가족", meaning: "gia đình" },
+      { word: "책", meaning: "quyển sách" },
+      { word: "물", meaning: "nước" },
+      { word: "행복", meaning: "hạnh phúc" },
+      { word: "꿈", meaning: "giấc mơ" }
+    ];
+    const DAY_SIZE = 10;
+    const DECK_MATCH = 80;
+    const DECK_PASS = 5;
+    const STORAGE_KEY = "say-it-scores";
+    const PASS_RULE = 'after a reload the result card shows Day 1, this word\'s best % and a deck line like "PASS on 3 of 10"; PASS when 5 of today\'s 10 words are 80 % or more.';
+
+    const speaker = window.speechSynthesis;
+    const say = document.querySelector("#say");
+    const slow = document.querySelector("#slow");
+    const listen = document.querySelector("#listen");
+    const next = document.querySelector("#next");
+    const nextDay = document.querySelector("#next-day");
+    const position = document.querySelector("#position");
+    const voicePicker = document.querySelector("#voice");
+    const wordPicker = document.querySelector("#words");
+    const result = document.querySelector("#result");
+    const copy = document.querySelector("#copy");
+    let word;
+    let lastResult = {};
+    let voices = [];
+    let storageProblem;
+    const saved = readDeck();
+    let day = Number.isInteger(saved.day) && saved.day >= 0 && saved.day < Math.ceil(WORDS.length / DAY_SIZE)
+      ? saved.day : 0;
+    let index = Number.isInteger(saved.index) && saved.index >= 0 && saved.index < today().length
+      ? saved.index : 0;
+    const scores = new Map();
+    for (const { word } of WORDS) {
+      const best = saved.scores?.[word];
+      if (Number.isInteger(best) && best >= 0 && best <= 100) scores.set(word, best);
+    }
+
+    function readDeck() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveDeck() {
+      try {
+        const previous = readDeck().scores;
+        for (const { word } of WORDS) {
+          const best = previous?.[word];
+          if (Number.isInteger(best) && best >= 0 && best <= 100 && best > (scores.get(word) ?? -1)) {
+            scores.set(word, best);
+          }
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ day, index, scores: Object.fromEntries(scores) }));
+        storageProblem = undefined;
+      } catch {
+        storageProblem = "this browser couldn't save your scores";
+      }
+    }
+
+    function today() {
+      return WORDS.slice(day * DAY_SIZE, (day + 1) * DAY_SIZE);
+    }
+
+    function showDay() {
+      wordPicker.replaceChildren();
+      for (const [choice, entry] of today().entries()) {
+        wordPicker.add(new Option(entry.word, choice));
+      }
+      chooseWord(index);
+    }
+
+    function chooseWord(choice) {
+      index = choice;
+      wordPicker.value = String(index);
+      const entries = today();
+      const entry = entries[index];
+      word = entry.word;
+      position.textContent = `Day ${day + 1} · word ${index + 1} of ${entries.length}`;
+      document.querySelector("#word").textContent = word;
+      document.querySelector("#meaning").textContent = entry.meaning;
+      showResult({});
+    }
+    wordPicker.addEventListener("change", () => {
+      chooseWord(Number(wordPicker.value));
+      saveDeck();
+      showResult({});
+    });
+    next.addEventListener("click", () => {
+      chooseWord((index + 1) % today().length);
+      saveDeck();
+      showResult({});
+    });
+    nextDay.addEventListener("click", () => {
+      if (nextDay.disabled) return;
+      day++;
+      index = 0;
+      saveDeck();
+      showDay();
+    });
+    showDay();
+
+    function koreanVoices() {
+      return (speaker?.getVoices() ?? []).filter(
+        voice => voice.lang.toLowerCase().split(/[-_]/)[0] === "ko"
+      );
+    }
+
+    function compareWords(target, heard) {
+      const expected = Array.from(target.normalize("NFC"));
+      const spoken = Array.from(heard.normalize("NFC").replace(/[^\p{L}\p{N}]/gu, ""));
+      const edits = [Array.from({ length: expected.length + 1 }, (_, index) => index)];
+
+      for (const [row, letter] of spoken.entries()) {
+        const previous = edits[row];
+        const current = [row + 1];
+        for (const [column, expectedLetter] of expected.entries()) {
+          current.push(Math.min(
+            previous[column + 1] + 1,
+            current[column] + 1,
+            previous[column] + (letter === expectedLetter ? 0 : 1)
+          ));
+        }
+        edits.push(current);
+      }
+
+      let row = spoken.length;
+      let column = expected.length;
+      const distance = edits[row][column];
+      const differences = new Set();
+      while (column > 0) {
+        if (row > 0 && spoken[row - 1] === expected[column - 1]) {
+          row--;
+          column--;
+        } else if (row > 0 && edits[row][column] === edits[row - 1][column - 1] + 1) {
+          differences.add(--column);
+          row--;
+        } else if (edits[row][column] === edits[row][column - 1] + 1) {
+          differences.add(--column);
+        } else {
+          row--;
+        }
+      }
+
+      const length = Math.max(expected.length, spoken.length);
+      return { match: Math.floor((length - distance) * 100 / length), differences };
+    }
+
+    function showResult({ heard = "—", match, differences = new Set(), problem }) {
+      lastResult = { heard, match, differences };
+      const entries = today();
+      const count = entries.filter(entry => (scores.get(entry.word) ?? -1) >= DECK_MATCH).length;
+      const passed = count >= DECK_PASS;
+      const best = scores.get(word);
+      const issue = problem || storageProblem;
+      nextDay.disabled = say.disabled || !passed || (day + 1) * DAY_SIZE >= WORDS.length;
+      result.textContent = "RESULT CARD · Goal 4 · MY DECK\nword: ";
+      for (const [index, letter] of Array.from(word.normalize("NFC")).entries()) {
+        if (differences.has(index)) {
+          const highlight = document.createElement("span");
+          highlight.className = "different-letter";
+          highlight.textContent = letter;
+          result.append(highlight);
+        } else {
+          result.append(letter);
+        }
+      }
+      result.append("\n" + [
+        `I heard: ${heard}`,
+        `match: ${match === undefined ? "—" : match + "%"}`,
+        `day: Day ${day + 1}`,
+        `best: ${best === undefined ? "—" : best + "%"}`,
+        `deck: PASS on ${count} of ${entries.length}`,
+        ...(issue ? [`problem: ${issue}`] : []),
+        `PASS rule: ${PASS_RULE}`,
+        passed ? "→ PASS" : "→ NOT YET"
+      ].join("\n"));
+    }
+
+    function voiceKey(voice) {
+      return JSON.stringify([voice.voiceURI, voice.lang, voice.name]);
+    }
+
+    function refreshVoicePicker() {
+      const previous = voicePicker.value;
+      voices = koreanVoices();
+      voicePicker.replaceChildren();
+      for (const voice of voices) {
+        voicePicker.add(new Option(voice.name, voiceKey(voice)));
+      }
+      const picked = voices.find(voice => voiceKey(voice) === previous)
+        ?? voices.find(voice => voice.lang.toLowerCase() === LANG.toLowerCase())
+        ?? voices[0];
+      if (picked) {
+        voicePicker.value = voiceKey(picked);
+      } else {
+        voicePicker.add(new Option("No Korean voices available", ""));
+      }
+      voicePicker.disabled = say.disabled || !picked;
+      return picked;
+    }
+
+    refreshVoicePicker();
+    speaker?.addEventListener("voiceschanged", () => {
+      if (!say.disabled) refreshVoicePicker();
+    });
+
+    function waitForVoices() {
+      return new Promise(resolve => {
+        function ready() {
+          clearTimeout(timer);
+          speaker.removeEventListener("voiceschanged", ready);
+          resolve();
+        }
+        const timer = setTimeout(ready, 2000);
+        speaker.addEventListener("voiceschanged", ready);
+      });
+    }
+
+    function setBusy(busy) {
+      say.disabled = slow.disabled = listen.disabled = wordPicker.disabled = next.disabled = busy;
+      voicePicker.disabled = busy || !voices.length;
+      nextDay.disabled = busy
+        || (day + 1) * DAY_SIZE >= WORDS.length
+        || today().filter(entry => (scores.get(entry.word) ?? -1) >= DECK_MATCH).length < DECK_PASS;
+    }
+
+    async function sayWord(rate) {
+      setBusy(true);
+      if (speaker && !speaker.getVoices().length) await waitForVoices();
+      const voice = refreshVoicePicker();
+      if (!voice) {
+        showResult({ ...lastResult, problem: "no voice for Korean on this computer" });
+        setBusy(false);
+        return;
+      }
+
+      function finish(problem) {
+        if (problem) showResult({ ...lastResult, problem });
+        setBusy(false);
+      }
+
+      try {
+        const speech = new SpeechSynthesisUtterance(word);
+        speech.lang = voice.lang;
+        speech.voice = voice;
+        speech.rate = rate;
+        speech.onend = () => finish();
+        speech.onerror = () => finish("the browser's voice couldn't say the word — try again");
+        speaker.speak(speech);
+      } catch {
+        finish("the browser's voice couldn't say the word — try again");
+      }
+    }
+
+    say.addEventListener("click", () => sayWord(1));
+    slow.addEventListener("click", () => sayWord(0.7));
+
+    listen.addEventListener("click", () => {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Recognition) {
+        showResult({ problem: "this browser can't listen — use Chrome" });
+        return;
+      }
+
+      const noSpeech = "I heard nothing — click 🎤 and say the word once, clearly";
+      const problems = {
+        "not-allowed": location.protocol === "file:"
+          ? "mic blocked — refresh the page (round arrow), click 🎤, choose Allow while visiting the site"
+          : "mic blocked — click the icon left of the address, Site settings, Microphone, Allow, then reload",
+        "audio-capture": "no microphone — plug in headphones with a mic",
+        "no-speech": noSpeech
+      };
+      const retry = "I couldn't listen — click 🎤 to try again";
+      const timeLimit = 10000;
+      let recognition;
+      let timer;
+      let finished = false;
+
+      function finish(outcome) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        showResult(outcome);
+        listen.lastChild.textContent = "Listen";
+        setBusy(false);
+      }
+
+      setBusy(true);
+      listen.lastChild.textContent = "Listening…";
+      showResult({});
+      try {
+        recognition = new Recognition();
+        recognition.lang = LANG;
+        recognition.maxAlternatives = 3;
+        const startedAt = performance.now();
+        recognition.onresult = event => {
+          if (finished) return;
+          const heard = Array.from(event.results[0], choice => choice.transcript.trim()).find(Boolean) || "";
+          const heardWord = /[\p{L}\p{N}]/u.test(heard);
+          if (!heardWord || performance.now() - startedAt > timeLimit) {
+            finish({ problem: noSpeech });
+            return;
+          }
+          const comparison = compareWords(word, heard);
+          if (comparison.match > (scores.get(word) ?? -1)) scores.set(word, comparison.match);
+          saveDeck();
+          finish({ heard, ...comparison });
+        };
+        recognition.onerror = event => finish({ problem: problems[event.error] || retry });
+        recognition.onend = () => finish({ problem: noSpeech });
+        timer = setTimeout(() => {
+          finish({ problem: noSpeech });
+          recognition.abort();
+        }, timeLimit);
+        recognition.start();
+      } catch (error) {
+        finish({ problem: error.name === "NotAllowedError" ? problems["not-allowed"] : retry });
+      }
+    });
+
+    copy.addEventListener("click", async () => {
+      const lines = result.textContent;
+      try {
+        await navigator.clipboard.writeText(lines);
+        copy.textContent = "Copied!";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(result);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        if (document.execCommand("copy")) {
+          selection.removeAllRanges();
+          copy.textContent = "Copied!";
+        } else {
+          copy.textContent = "Press Ctrl+C to copy";
+        }
+      }
+      setTimeout(() => { copy.textContent = "Copy result"; }, 2000);
+    });
+  </script>
+</body>
+</html>
