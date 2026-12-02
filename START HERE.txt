@@ -1,0 +1,23 @@
+SAY IT · your class folder
+
+1. Keep this whole folder. Move it to your Desktop if you like.
+   The class experts live in hidden folders inside it.
+
+2. Open it in Codex:
+   ChatGPT app → Codex → Choose project → pick this folder.
+
+3. Check the experts: in Codex's box, type  $
+   You see the class's three experts, among them plan-5w1h.
+   (Codex calls them skills. In class, we call them experts.)
+   Not there? Pick the folder that has AGENTS.md inside, or quit ChatGPT and open it again.
+   "No skills or apps found"? Choose project first (step 2).
+   Still not there? At the start of class, send "No skills" to your teacher in the private chat.
+
+4. Check your microphone: open mic-check.html in Chrome.
+   Mac: right-click it (on a trackpad, click with two fingers) → Open With → Google Chrome.
+   Windows: right-click it → Open with → Google Chrome.
+   Pick your language, click 🔊 Say it, then 🎤 Listen and say the word.
+   Chrome asks for the microphone: click "Allow while visiting the site".
+   Clicked "Never allow"? Refresh the page (round arrow), click 🎤 again and allow it.
+   When the card says PASS, you are ready for class.
+   Not PASS? At the start of class, send the card to your teacher in the private chat.
